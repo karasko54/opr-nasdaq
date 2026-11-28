@@ -1,3 +1,27 @@
 utc,desc,cost_usd,file
 2026-11-28T20:36:07,ES.c.0 ohlcv-1m,6.431032,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_ohlcv1m_2021-11-24_2026-11-27.dbn.zst
 2026-11-28T20:42:28,ES.FUT statistics,0.200272,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_fut_statistics_2021-11-24_2026-11-27.dbn.zst
+2026-11-28T20:43:06,ES options definition 2021-11-29,0.017280,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2021-11-29.dbn.zst
+2026-11-28T20:43:28,ES options definition 2021-12-06,0.016240,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2021-12-06.dbn.zst
+2026-11-28T20:43:58,ES options definition 2021-12-13,0.016214,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2021-12-13.dbn.zst
+2026-11-28T20:44:20,ES options definition 2021-12-20,0.016631,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2021-12-20.dbn.zst
+2026-11-28T20:45:00,ES options definition 2021-12-27,0.015541,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2021-12-27.dbn.zst
+2026-11-28T20:45:28,ES options definition 2022-01-03,0.016175,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-01-03.dbn.zst
+2026-11-28T20:46:02,ES options definition 2022-01-10,0.016295,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-01-10.dbn.zst
+2026-11-28T20:46:16,ES options definition 2022-01-17,0.016371,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-01-17.dbn.zst
+2026-11-28T20:46:43,ES options definition 2022-01-24,0.017829,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-01-24.dbn.zst
+2026-11-28T20:47:08,ES options definition 2022-01-31,0.016970,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-01-31.dbn.zst
+2026-11-28T20:47:46,ES options definition 2022-02-07,0.016426,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-02-07.dbn.zst
+2026-11-28T20:48:17,ES options definition 2022-02-14,0.016604,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-02-14.dbn.zst
+2026-11-28T20:48:59,ES options definition 2022-02-21,0.016827,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-02-21.dbn.zst
+2026-11-28T20:49:38,ES options definition 2022-02-28,0.018401,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-02-28.dbn.zst
+2026-11-28T20:50:01,ES options definition 2022-03-07,0.017246,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-03-07.dbn.zst
+2026-11-28T20:50:34,ES options definition 2022-03-14,0.016750,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-03-14.dbn.zst
+2026-11-28T20:51:22,ES options definition 2022-03-21,0.016399,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-03-21.dbn.zst
+2026-11-28T20:52:47,ES options definition 2022-03-28,0.016476,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-03-28.dbn.zst
+2026-11-28T20:53:36,ES options definition 2022-04-04,0.015661,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-04-04.dbn.zst
+2026-11-28T20:53:53,ES options definition 2022-04-11,0.016142,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-04-11.dbn.zst
+2026-11-28T20:54:24,ES options definition 2022-04-18,0.015960,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-04-18.dbn.zst
+2026-11-28T20:55:55,ES options definition 2022-04-25,0.018098,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-04-25.dbn.zst
+2026-11-28T20:56:18,ES options definition 2022-05-02,0.017915,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_opt_definition/2022-05-02.dbn.zst
+2026-11-28T20:56:22,ES.FUT definition,0.076770,/tmp/claude-0/-home-user-opr-nasdaq/a4a61c76-8174-5e65-a4cb-70aa9705d27a/scratchpad/raw/es_fut_definition_2021-11-24_2026-11-27.dbn.zst
