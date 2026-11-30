@@ -54,6 +54,12 @@ def ledger_total():
     return float(pd.read_csv(LEDGER)["cost_usd"].sum())
 
 
+def ledger_descs():
+    if not os.path.exists(LEDGER):
+        return set()
+    return set(pd.read_csv(LEDGER)["desc"].astype(str))
+
+
 def ledger_add(desc, cost, path):
     new = not os.path.exists(LEDGER)
     os.makedirs(os.path.dirname(LEDGER), exist_ok=True)
@@ -71,8 +77,8 @@ class Budget:
         self.planned = 0.0
 
     def get(self, desc, path, **kw):
-        if os.path.exists(path):
-            return "skip"
+        if os.path.exists(path) or desc in ledger_descs():
+            return "skip"          # deja paye (fichier present OU deja au journal)
         for attempt in range(4):
             try:
                 cost = float(self.c.metadata.get_cost(dataset=DATASET, **kw))
@@ -116,7 +122,8 @@ def main():
     ap.add_argument("--start", default="2021-11-24")
     ap.add_argument("--end", default="2026-11-27")
     ap.add_argument("--raw", default="raw", help="dossier des fichiers bruts (hors depot)")
-    ap.add_argument("--cap", type=float, default=121.25, help="plafond total en $ (journal compris)")
+    ap.add_argument("--cap", type=float, default=115.0,
+                    help="plafond total en $ (journal compris) ; credit 125 $, marge pour les achats hors journal")
     ap.add_argument("--windows", help="CSV start,end (UTC) pour 'trades'")
     ap.add_argument("--dry", action="store_true", help="chiffre sans rien acheter")
     a = ap.parse_args()
@@ -143,7 +150,7 @@ def main():
         for i, d in enumerate(ds):
             s, e = f"{d}T00:00", f"{d}T03:30"
             path = f"{a.raw}/es_opt_{sc}/{d}.dbn.zst"
-            if os.path.exists(path):
+            if os.path.exists(path) or f"ES options {sc} {d}" in ledger_descs():
                 continue
             syms = [p + ".OPT" for p in ES_OPT_PARENTS]
             r = B.get(f"ES options {sc} {d}", path, symbols=syms, stype_in="parent",
