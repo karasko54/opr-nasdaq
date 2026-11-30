@@ -1,1 +1,1 @@
-{"date": "2026-11-27", "status": "none"}
+{"date": "2026-11-30", "status": "valid", "label": "NAS100", "sens": "ACHAT", "side": 1, "entry": 27096.1890625, "sl": 26980.873046875, "tp": 27499.795117187507, "risk": 115.31601562500146, "orH": 27044.9375, "orL": 26916.80859375, "ctx": "EMA20 > EMA50 (M5) | Supertrend H1 haussier", "be_trig": 27326.821093750004, "be_r": 2.0, "tp_r": 3.5, "flags": {"entered": false, "be": false, "closed": false, "reason": null, "journaled": false}, "notified": {"entered": false, "be": false, "closed": false}}
