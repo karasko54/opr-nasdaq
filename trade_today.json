@@ -1,1 +1,1 @@
-{"date": "2026-12-07", "status": "valid", "label": "NAS100", "sens": "VENTE", "side": -1, "entry": 26309.51171875, "sl": 26465.9130859375, "tp": 25762.10693359375, "risk": 156.4013671875, "orH": 26552.802734375, "orL": 26379.0234375, "ctx": "EMA20 < EMA50 (M5) | Supertrend H1 baissier", "be_trig": 25996.708984375, "be_r": 2.0, "tp_r": 3.5, "flags": {"entered": false, "be": false, "closed": true, "reason": null, "journaled": false, "post_close": true}, "notified": {"entered": false, "be": false, "closed": true}}
+{"date": "2026-12-08", "status": "none"}
