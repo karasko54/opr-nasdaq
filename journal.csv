@@ -80,3 +80,4 @@ date,actif,sens,entree,sl,tp,range,resultat_R,mfe_R,mae_R,r_22h,mfe_apres_R,mae_
 2026-12-01,NAS100,ACHAT,27260.7,27161.6,27607.9,110.2,-1.0,1.31,-1.28,,,,SL,EMA20 > EMA50 (M5) | Supertrend H1 haussier,oui
 2026-12-02,NAS100,ACHAT,27484.6,27338.5,27995.8,162.3,-1.0,0.16,-1.46,,,,SL,EMA20 > EMA50 (M5) | Supertrend H1 haussier,oui
 2026-12-04,NAS100,VENTE,27060.3,27193.2,26595.0,147.7,1.38,1.55,-0.74,1.24,2.02,0.95,CLOSE,EMA20 < EMA50 (M5) | Supertrend H1 baissier,oui
+2026-12-09,BTC,ACHAT,50626.5,49928.2,53070.3,698.2,-1.0,0.56,-1.47,,,,SL,EMA20 > EMA50 (M5) | Supertrend H1 haussier,oui
