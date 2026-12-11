@@ -1,8 +1,7 @@
 {
- "jour": "2026-12-10",
- "verdict_2026-12-10": "oui",
- "rien": true,
+ "jour": "2026-12-11",
+ "verdict_2026-12-11": "oui",
+ "trop_petit": true,
  "journal_nuit": true,
- "fini": true,
- "verdict_2026-12-11": "oui"
+ "fini": true
 }
