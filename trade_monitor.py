@@ -204,6 +204,8 @@ def main():
     side = T["side"]; entry = T["entry"]; sl = T["sl"]; tp = T["tp"]
     risk = T["risk"]
     be_trig = T["be_trig"]; flags = T["flags"]; notified = T["notified"]
+    be_off = float(T.get("be_off") or 0.0)
+    levels = T.get("levels")          # bande de bruit : 1 niveau par tranche de 30 min
 
     ts_dec = pd.Timestamp(f"{today} {OPEN_END}", tz=NY_TZ)
     ts_entry_end = pd.Timestamp(f"{today} {ENTRY_END}", tz=NY_TZ)
@@ -221,6 +223,15 @@ def main():
     day5 = m5all[m5all.index.normalize().date == today]
     bars = day5[(day5.index >= ts_dec) & (day5.index <= ts_close)]
 
+    def level_at(t):
+        """Niveau d'entree en vigueur pour la bougie qui commence a t."""
+        for lv in levels:
+            t0 = pd.Timestamp(f"{today} {lv['t0']}", tz=NY_TZ)
+            t1 = pd.Timestamp(f"{today} {lv['t1']}", tz=NY_TZ)
+            if t0 <= t < t1:
+                return lv["entry"]
+        return None
+
     # rejoue le trade depuis le debut avec toutes les bougies connues
     entered = False; be = False; closed = False; reason = None; cur_sl = sl
     mfe = mae = 0.0          # excursions max, en R, depuis l'entree
@@ -228,7 +239,21 @@ def main():
         if not entered:
             if t > ts_entry_end:
                 break
-            if (side == 1 and b["high"] >= entry) or (side == -1 and b["low"] <= entry):
+            if levels:
+                lvl = level_at(t)
+                if lvl is None:
+                    continue
+                if (side == 1 and b["high"] >= lvl) or (side == -1 and b["low"] <= lvl):
+                    # ordre STOP : si la bougie ouvre deja au-dela, rempli a l'ouverture
+                    entry = max(lvl, float(b["open"])) if side == 1 else min(lvl, float(b["open"]))
+                    risk = abs(entry - sl)
+                    if risk <= 0:
+                        continue
+                    tp = entry + side * risk * float(T["tp_r"])
+                    be_trig = (entry + side * risk * float(T["be_r"])) if T.get("be_r") else None
+                    T.update(entry=entry, risk=risk, tp=tp, be_trig=be_trig)
+                    entered = True
+            elif (side == 1 and b["high"] >= entry) or (side == -1 and b["low"] <= entry):
                 entered = True
         if entered and not closed:
             # excursions : mesurees sur les extremes M5, bougie de sortie incluse
@@ -238,15 +263,17 @@ def main():
             else:
                 mfe = max(mfe, (entry - b["low"]) / risk)
                 mae = min(mae, (entry - b["high"]) / risk)
-            if be_trig and not be:
-                if (side == 1 and b["high"] >= be_trig) or (side == -1 and b["low"] <= be_trig):
-                    be = True; cur_sl = entry
             if side == 1:
                 if b["low"] <= cur_sl:  closed = True; reason = "SL"; break
                 if b["high"] >= tp:     closed = True; reason = "TP"; break
             else:
                 if b["high"] >= cur_sl: closed = True; reason = "SL"; break
                 if b["low"] <= tp:      closed = True; reason = "TP"; break
+            # BE verifie APRES le SL/TP de la bougie (comme le backtest) : on ne
+            # sait pas dans quel ordre les extremes d'une bougie M5 ont ete touches.
+            if be_trig and not be:
+                if (side == 1 and b["high"] >= be_trig) or (side == -1 and b["low"] <= be_trig):
+                    be = True; cur_sl = entry + side * be_off * risk
 
     if entered and not closed and now_ny >= ts_close:
         closed = True; reason = "CLOSE"
@@ -266,14 +293,19 @@ def main():
         events.append(("entered", f"⚡ Entrée déclenchée — {lbl} {T['sens']} à {r(entry)}\n🛡️ SL: {r(sl)}   🏁 TP: {r(tp)}"))
 
     if be and not notified["be"]:
-        events.append(("be", f"🟢 BE atteint (2R) — {lbl}\nDéplace ton SL à l'entrée ({r(entry)}). Trade sécurisé ✅"))
+        if be_off:
+            events.append(("be", f"🟢 BE atteint ({T['be_r']:g}R) — {lbl}\nMonte ton SL à {r(cur_sl)} (entrée +{be_off:g}R). Trade sécurisé ✅"))
+        else:
+            events.append(("be", f"🟢 BE atteint (2R) — {lbl}\nDéplace ton SL à l'entrée ({r(entry)}). Trade sécurisé ✅"))
 
     if closed and not notified["closed"]:
         if reason == "TP":
             msg = f"🏁 TP ATTEINT — {lbl} ! +{T['tp_r']:g}R 🎉"
         elif reason == "SL":
             if be:
-                msg = f"🛡️ Sortie au break-even — {lbl}. Trade clôturé à l'entrée (0R)."
+                msg = (f"🛡️ Sortie au break-even — {lbl}. Trade clôturé à +{be_off:g}R."
+                       if be_off else
+                       f"🛡️ Sortie au break-even — {lbl}. Trade clôturé à l'entrée (0R).")
             else:
                 msg = f"🛡️ SL touché — {lbl}. Trade clôturé (−1R)."
         else:
@@ -285,7 +317,7 @@ def main():
         if reason == "TP":
             result_R = float(T["tp_r"])
         elif reason == "SL":
-            result_R = 0.0 if be else -1.0
+            result_R = be_off if be else -1.0
         else:  # CLOSE 21h
             last = float(bars["close"].iloc[-1]) if len(bars) else entry
             result_R = ((last - entry) if side == 1 else (entry - last)) / T["risk"]

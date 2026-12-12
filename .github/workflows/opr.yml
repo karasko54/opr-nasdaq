@@ -67,7 +67,8 @@ jobs:
           OPR_SYMBOL: "^NDX"
           OPR_ASSET: "nas"
           OPR_LABEL: "NAS100"
-          OPR_BUFFER: "0.40"
+          OPR_BUFFER: "0.40"        # ignore tant que la bande est active
+          OPR_BAND_K: "1.5"         # bande de bruit (12/12/2026) ; "0" = retour au tampon 40 %
           # en run manuel avec la case cochee -> message de test ; sinon vide
           OPR_TEST: ${{ (github.event_name == 'workflow_dispatch' && inputs.test) && '1' || '' }}
         run: python opr_live.py

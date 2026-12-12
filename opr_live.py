@@ -93,6 +93,25 @@ RANGE_PCT = float(os.environ.get("OPR_RANGE_PCT", RANGE_PCT_DEFAUT.get(ASSET, 0.
 # (0.40 = +40% du range). Filtre les fausses cassures -> passe la strategie de perdante a gagnante.
 BUFFER   = float(os.environ.get("OPR_BUFFER", "0.40"))
 
+# ── Bande de bruit (NASDAQ, depuis le 12/12/2026) ─────────────────────────
+# Remplace le tampon de 40 % quand OPR_BAND_K > 0. Le niveau d'entree devient :
+#   achat = max(haut du range, ouverture 09:30 x (1 + K x bruit))
+#   vente = min(bas du range,  ouverture 09:30 x (1 - K x bruit))
+# bruit = moyenne, sur les 14 seances precedentes, de |cours / ouverture - 1|
+# a la meme heure. Niveau mis a jour toutes les 30 min (09:45, 10:15, 10:45,
+# 11:15 NY) : les 4 niveaux ne dependent que du passe -> calcules d'un coup a
+# 09:45 et envoyes dans un seul message (un seul declenchement cron-job.org).
+# Break-even : a +2R le stop monte a entree + 0,25R (couvre les frais).
+# Backtest 11 ans, filtres calcules comme ce robot (heures Wall Street) :
+#   tampon 40 %  +74 R  PF 1,18  DD 19,9 R
+#   bande 1,5   +128 R  PF 1,35  DD 13,4 R  (walk-forward 2017-26 : +91 vs +51)
+# Mettre OPR_BAND_K=0 pour revenir au tampon.
+BAND_K    = float(os.environ.get("OPR_BAND_K", "0"))
+BAND_DAYS = int(os.environ.get("OPR_BAND_DAYS", "14"))
+BE_OFF    = float(os.environ.get("OPR_BE_OFF", "0.25" if BAND_K > 0 else "0"))
+BAND_STEPS = [("09:45", "10:15"), ("10:15", "10:45"), ("10:45", "11:15"), ("11:15", "11:30")]
+FILTER_DAYS = 7   # les filtres restent calcules sur 7 seances, comme avant
+
 
 # ───────────────────────── Telegram ─────────────────────────
 # Implementation unique dans notify.py (avec reessais). Re-exporte ici pour
@@ -113,6 +132,26 @@ def fmt_setup(sens, entry, sl, tp):
     )
 
 
+def _paris(hhmm, day):
+    t = pd.Timestamp(f"{day} {hhmm}", tz=NY_TZ).tz_convert("Europe/Paris")
+    return f"{t:%H}h{t:%M}"
+
+
+def fmt_setup_bande(res, day):
+    r = lambda x: f"{x:,.1f}".replace(",", " ")
+    lines = [f"🚨 OPR {res['sens']} — {LABEL} (bande {BAND_K:g})",
+             "🎯 Entrée STOP selon l'heure :"]
+    for lv in res["levels"]:
+        lines.append(f"  {_paris(lv['t0'], day)}-{_paris(lv['t1'], day)} : "
+                     f"{r(lv['entry'])}  (TP {r(lv['tp'])})")
+    lines += [f"🛡️ SL: {r(res['sl'])} (milieu du range)",
+              f"🏁 TP: {TP_R:g}R depuis ton entrée",
+              f"⚖️ BE: à +{BE_R:g}R, SL à entrée +{BE_OFF:g}R",
+              "🔁 Déplace ton ordre à chaque changement d'heure",
+              "💰 Risque 0.25%"]
+    return "\n".join(lines)
+
+
 # ───────────────────────── Donnees ─────────────────────────
 class DataUnavailable(RuntimeError):
     """Donnees de marche temporairement indisponibles.
@@ -130,7 +169,7 @@ class DataUnavailable(RuntimeError):
 _CODE_BUGS = (AttributeError, TypeError, NameError, ImportError, SyntaxError)
 
 
-def load_live(retries=3, base_delay=15):
+def load_live(retries=3, base_delay=15, period="7d"):
     """Recupere le 5m des derniers jours via yfinance et le passe en heure NY.
 
     Reessaie avec des pauses croissantes avant d'abandonner : absorbe les
@@ -140,7 +179,7 @@ def load_live(retries=3, base_delay=15):
     d, last_err = None, None
     for attempt in range(1, retries + 1):
         try:
-            d = yf.download(SYMBOL, period="7d", interval="5m",
+            d = yf.download(SYMBOL, period=period, interval="5m",
                             progress=False, auto_adjust=False)
             if d is not None and len(d) > 0:
                 break
@@ -191,11 +230,19 @@ def analyse(m5all, today):
     if not np.isfinite(orH) or orH <= orL:
         return {"trade": None, "reason": "range invalide"}
 
+    # Les donnees peuvent couvrir 30 jours (bande de bruit) : les filtres, eux,
+    # restent calcules sur les 7 dernieres seances comme avant (le Supertrend
+    # depend de son point de depart).
+    dates = sorted(set(m5all.index.date))
+    hist = m5all
+    if len(dates) > FILTER_DAYS:
+        hist = m5all[m5all.index.date >= dates[-FILTER_DAYS]]
+
     # filtres figes a 09:45
-    m5 = m5all.copy()
+    m5 = hist.copy()
     m5["ema_f"] = ema(m5["close"], EMA_FAST)
     m5["ema_s"] = ema(m5["close"], EMA_SLOW)
-    h1 = resample(m5all, "60min")
+    h1 = resample(hist, "60min")
     h1["st"] = supertrend(h1, ST_ATR, ST_FACT)
 
     m5d = m5[(m5.index.normalize().date == today) & (m5.index <= ts_decision)]
@@ -230,6 +277,17 @@ def analyse(m5all, today):
                                f"(minimum {RANGE_PCT:g} %, soit "
                                f"{RANGE_PCT/100*orMid:.0f} points)")}
 
+    if BAND_K > 0:
+        lv = band_levels(m5all, today, float(op["open"].iloc[0]), orH, orL, long_ok)
+        if lv is not None:
+            side = 1 if long_ok else -1
+            for x in lv:
+                x["tp"] = x["entry"] + side * abs(x["entry"] - orMid) * TP_R
+            return {"trade": True, "sens": "ACHAT" if long_ok else "VENTE",
+                    "entry": lv[0]["entry"], "sl": orMid, "tp": lv[0]["tp"],
+                    "levels": lv, "orH": orH, "orL": orL, "range": rng, "ctx": ctx}
+        print("!! bande de bruit incalculable (historique trop court) -> tampon")
+
     if long_ok:
         entry, sl = orH + BUFFER * rng, orMid   # STOP tamponne : +40% du range au-dessus du haut
         tp = entry + (entry - sl) * TP_R
@@ -241,6 +299,43 @@ def analyse(m5all, today):
 
     return {"trade": True, "sens": sens, "entry": entry, "sl": sl, "tp": tp,
             "orH": orH, "orL": orL, "range": rng, "ctx": ctx}
+
+
+def band_levels(m5all, today, op_today, orH, orL, long_ok):
+    """Les 4 niveaux d'entree de la bande de bruit (un par tranche de 30 min).
+
+    Bruit a l'heure t = moyenne sur les BAND_DAYS seances precedentes de
+    |cloture a t / ouverture 09:30 - 1|. Cloture a t = cloture de la bougie
+    5 min qui finit a t (seule valeur connue a t).
+    """
+    days = [d for d in sorted(set(m5all.index.date)) if d < today]
+    rows = []
+    for d in reversed(days):
+        g = m5all[m5all.index.date == d]
+        g = g[~g.index.duplicated()]
+        o = g[g.index.time == dt.time(9, 30)]
+        if len(o) == 0:
+            continue
+        o = float(o["open"].iloc[0])
+        v = []
+        for t0, _ in BAND_STEPS:
+            ts = pd.Timestamp(f"{d} {t0}", tz=NY_TZ) - pd.Timedelta(minutes=5)
+            b = g[g.index == ts]
+            v.append(abs(float(b["close"].iloc[0]) / o - 1) if len(b) else np.nan)
+        if np.isnan(v).any():
+            continue
+        rows.append(v)
+        if len(rows) == BAND_DAYS:
+            break
+    if len(rows) < BAND_DAYS:
+        return None
+    sig = np.mean(rows, axis=0)
+    out = []
+    for (t0, t1), s_ in zip(BAND_STEPS, sig):
+        lvl = max(orH, op_today * (1 + BAND_K * s_)) if long_ok \
+            else min(orL, op_today * (1 - BAND_K * s_))
+        out.append({"t0": t0, "t1": t1, "entry": float(lvl), "noise_pct": float(s_ * 100)})
+    return out
 
 
 # ───────────────────────── Main ─────────────────────────
@@ -261,7 +356,8 @@ def write_trade(session, res):
             "sens": res["sens"], "side": side,
             "entry": entry, "sl": sl, "tp": tp, "risk": risk,
             "orH": res.get("orH"), "orL": res.get("orL"), "ctx": res.get("ctx"),
-            "be_trig": be_trig, "be_r": BE_R, "tp_r": TP_R,
+            "be_trig": be_trig, "be_r": BE_R, "tp_r": TP_R, "be_off": BE_OFF,
+            "levels": res.get("levels"),
             "flags": {"entered": False, "be": False, "closed": False,
                       "reason": None, "journaled": False},
             "notified": {"entered": False, "be": False, "closed": False},
@@ -331,7 +427,7 @@ def main():
         print(f"Deja envoye pour la session {session} — rien a faire.")
         return
 
-    m5all = load_live()
+    m5all = load_live(period="30d" if BAND_K > 0 else "7d")
 
     # --- Diagnostic temporaire : mesure le retard des donnees Yahoo ---
     if os.environ.get("OPR_DIAG") == "1":
@@ -354,7 +450,10 @@ def main():
         return
 
     if res["trade"] is True:
-        msg = fmt_setup(res["sens"], res["entry"], res["sl"], res["tp"])
+        if res.get("levels"):
+            msg = fmt_setup_bande(res, today)
+        else:
+            msg = fmt_setup(res["sens"], res["entry"], res["sl"], res["tp"])
         msg += f"\n\n📊 {res['ctx']}\n⏰ Valable jusqu'a 17h30 — clôture avant 21h"
         print(msg)
         sent = send_telegram(msg)
