@@ -8,7 +8,7 @@ Regles = celles du backtest (opr_asie_marches.py + regle A), heure de Paris :
   Entree   : 1re cloture M5 hors de l'OPR entre 02h35 et 04h10
   RSI(7) M5: achat refuse si RSI > 95, vente refusee si RSI < 35 ;
              apres un refus il faut une cloture de retour dans l'OPR pour re-armer
-  SL       : extremite de la bougie de cassure ; TP 2R ; sortie forcee 05h00
+  SL       : extremite de la bougie de cassure ; TP 2,25R ; sortie forcee 05h00
   Tailles  : OPR <= 0,25 ATR ; OPR >= 10 couts et stop >= 6,67 couts (cout = 0,0075 % du prix)
   REGLE A  : ATR% de la veille >= 2,1 -> trade ; 1,7-2,1 -> trade seulement si le range
              de la derniere seance complete >= 1 ATR ; < 1,7 -> pas de trade
@@ -62,6 +62,7 @@ ETAT = ".or_asie_state"
 JOURNAL = "journal_or.csv"
 JOURNAL_NUITS = "journal_or_nuits.csv"   # une ligne par nuit, trade ou pas (base d'etude)
 PAUSE = 5            # s entre deux lectures du prix
+TP_R = 2.25         # objectif en R (2,0 jusqu'au 15/12/2026)
 RAPIDE_MIN = 5       # TP/SL touche en moins de N min -> alerte sonore "n'entre plus"
 MARGE_FLUX = 45      # s : au-dela, on n'attend plus la derniere bougie M1 (minute sans cotation)
 
@@ -184,7 +185,7 @@ def chercher_signal(m5, jour, atr, maintenant):
             armee = False; continue
         side = 1 if haut else -1
         res["signal"] = {"t": t.strftime("%H:%M"), "t_ferm": (t + pd.Timedelta(minutes=5)).isoformat(),
-                         "side": side, "e": c, "sl": sl, "tp": c + side * 2 * risque, "risque": risque,
+                         "side": side, "e": c, "sl": sl, "tp": c + side * TP_R * risque, "risque": risque,
                          "rsi": r, "trop_petit": risque < STOP_MIN_COUT * cout}
         return res
     res["fin_fenetre"] = maintenant >= jour + pd.Timedelta(hours=4, minutes=10)
@@ -200,7 +201,7 @@ def suivre(m1, sig, maintenant, jour):
         if (s == 1 and x["low"] <= sig["sl"]) or (s == -1 and x["high"] >= sig["sl"]):
             return "SL", -1.0, t
         if (s == 1 and x["high"] >= sig["tp"]) or (s == -1 and x["low"] <= sig["tp"]):
-            return "TP", 2.0, t
+            return "TP", TP_R, t
     if maintenant >= jour + pd.Timedelta(hours=5, minutes=1) and len(b):
         return "05h00", s * (float(b["close"].iloc[-1]) - sig["e"]) / sig["risque"], b.index[-1]
     return None, None, None
@@ -253,7 +254,7 @@ def msg_signal(sig, ra):
            f"Cassure cloturee a {sig['t_ferm'][11:16]}\n\n"
            f"Entree : {sig['e']:.2f} (au marche)\n"
            f"SL : {sig['sl']:.2f}  ({sig['risque']:.2f} $)\n"
-           f"TP 2R : {sig['tp']:.2f}\n"
+           f"TP {TP_R:g}R : {sig['tp']:.2f}\n"
            f"Sortie forcee : 05h00\n\n"
            f"Lot a prendre (compte {compte}) :\n" + "\n".join(lignes) + "\n"
            f"{ra['pourquoi']} — RSI {sig['rsi']:.1f}\n"
