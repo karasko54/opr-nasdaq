@@ -67,6 +67,7 @@ jobs:
           OPR_SYMBOL: "^NDX"
           OPR_ASSET: "nas"
           OPR_LABEL: "NAS100"
+          OPR_DK_INSTR: "USATECH.IDX/USD"   # donnees Dukascopy (15/12/2026), Yahoo ^NDX en secours
           OPR_BUFFER: "0.40"        # ignore tant que la bande est active
           OPR_BAND_K: "1.5"         # bande de bruit (12/12/2026) ; "0" = retour au tampon 40 %
           # en run manuel avec la case cochee -> message de test ; sinon vide

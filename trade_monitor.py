@@ -229,8 +229,8 @@ def main():
             t0 = pd.Timestamp(f"{today} {lv['t0']}", tz=NY_TZ)
             t1 = pd.Timestamp(f"{today} {lv['t1']}", tz=NY_TZ)
             if t0 <= t < t1:
-                return lv["entry"]
-        return None
+                return lv["entry"], t == t0
+        return None, False
 
     # rejoue le trade depuis le debut avec toutes les bougies connues
     entered = False; be = False; closed = False; reason = None; cur_sl = sl
@@ -240,12 +240,17 @@ def main():
             if t > ts_entry_end:
                 break
             if levels:
-                lvl = level_at(t)
+                lvl, debut = level_at(t)
                 if lvl is None:
                     continue
                 if (side == 1 and b["high"] >= lvl) or (side == -1 and b["low"] <= lvl):
-                    # ordre STOP : si la bougie ouvre deja au-dela, rempli a l'ouverture
-                    entry = max(lvl, float(b["open"])) if side == 1 else min(lvl, float(b["open"]))
+                    # ordre STOP rempli AU NIVEAU envoye (le prix y passe en continu).
+                    # Seule exception : a l'instant ou le niveau change (09:45, 10:15...),
+                    # si le prix est deja au-dela, l'ordre part au marche -> ouverture.
+                    # (avant le 15/12 : ouverture a chaque trou de donnees Yahoo -> faux TP)
+                    entry = lvl
+                    if debut:
+                        entry = max(lvl, float(b["open"])) if side == 1 else min(lvl, float(b["open"]))
                     risk = abs(entry - sl)
                     if risk <= 0:
                         continue

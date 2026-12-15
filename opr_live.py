@@ -169,7 +169,117 @@ class DataUnavailable(RuntimeError):
 _CODE_BUGS = (AttributeError, TypeError, NameError, ImportError, SyntaxError)
 
 
+# ── Source Dukascopy (NASDAQ, depuis le 15/12/2026) ───────────────────────
+# Yahoo ^NDX a ~7,5 % de bougies 5 min qui ouvrent a plus de 10 pts de la
+# cloture precedente (indice recalcule toutes les ~15 s, max 183 pts) : le
+# 15/12 un trou de 20 pts a 10h00 NY a fait recalculer un faux TP. Dukascopy
+# (CFD, ticks continus) : 0,1 % de trous, et c'est la donnee du backtest +128 R.
+# OPR_DK_INSTR vide = Yahoo seul. Yahoo reste le secours si Dukascopy echoue.
+DK_INSTR = os.environ.get("OPR_DK_INSTR", "")
+SOURCE = "yahoo"          # mis a jour par load_live : "dukascopy" ou "yahoo"
+
+
+def _paques(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    mo = (h + l - 7 * m + 114) // 31
+    return dt.date(y, mo, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def nyse_ferie(d):
+    """Jours de fermeture complete de Wall Street (le CFD, lui, cote parfois)."""
+    y = d.year
+
+    def nieme(mois, wd, n):          # n-ieme jour de semaine wd (0=lundi) du mois ; n=-1 : dernier
+        if n > 0:
+            x = dt.date(y, mois, 1)
+            x += dt.timedelta((wd - x.weekday()) % 7)
+            return x + dt.timedelta(weeks=n - 1)
+        x = dt.date(y, mois + 1, 1) - dt.timedelta(1) if mois < 12 else dt.date(y, 12, 31)
+        return x - dt.timedelta((x.weekday() - wd) % 7)
+
+    def observe(x):                  # samedi -> vendredi, dimanche -> lundi
+        return x - dt.timedelta(1) if x.weekday() == 5 else x + dt.timedelta(1) if x.weekday() == 6 else x
+
+    f = {nieme(1, 0, 3), nieme(2, 0, 3), _paques(y) - dt.timedelta(2), nieme(5, 0, -1),
+         nieme(9, 0, 1), nieme(11, 3, 4)}
+    for m, j in ((7, 4), (12, 25), (6, 19)):
+        f.add(observe(dt.date(y, m, j)))
+    if dt.date(y, 1, 1).weekday() != 5:          # 1er janvier un samedi : pas de report
+        f.add(observe(dt.date(y, 1, 1)))
+    return d in f
+
+
+def _dk_page(depuis_ms, timeout=30):
+    import json, random, string, requests
+    jsonp = "_callbacks____" + "".join(random.choices(string.ascii_letters + string.digits, k=9))
+    p = {"path": "chart/json3", "splits": "true", "stocks": "true", "time_direction": "N",
+         "jsonp": jsonp, "last_update": str(int(depuis_ms)), "offer_side": "B",
+         "instrument": DK_INSTR, "interval": "5MIN"}
+    h = {"User-Agent": "Mozilla/5.0", "Referer": "https://freeserv.dukascopy.com/2.0/"}
+    r = requests.get("https://freeserv.dukascopy.com/2.0/index.php", params=p, headers=h, timeout=timeout)
+    r.raise_for_status()
+    return json.loads(r.text.removeprefix(jsonp + "(").removesuffix(");"))
+
+
+def load_dukascopy(jours):
+    """5 min Dukascopy, bougies CLOTUREES seulement, heures Wall Street (09:30-16:00 NY),
+    jours ouvres hors feries NYSE -> meme forme que les donnees Yahoo ^NDX."""
+    cur = int((time.time() - (jours + 2) * 86400) * 1000)
+    rows = []
+    for _ in range(60):
+        r = _dk_page(cur)
+        if not isinstance(r, list) or not all(isinstance(x, list) and len(x) >= 5 for x in r):
+            raise DataUnavailable(f"Dukascopy : reponse inattendue ({str(r)[:80]})")
+        new = [x for x in r if not rows or x[0] > rows[-1][0]]
+        if not new:
+            break
+        rows += new
+        cur = rows[-1][0]
+        if len(r) < 1000:
+            break
+    if not rows:
+        raise DataUnavailable("Dukascopy : reponse vide")
+    d = pd.DataFrame([x[:5] for x in rows], columns=["t", "open", "high", "low", "close"])
+    d.index = pd.DatetimeIndex(pd.to_datetime(d.pop("t").values, unit="ms", utc=True)).tz_convert(NY_TZ)
+    d = d.astype(float).dropna()
+    d = d[(d.index.time >= dt.time(9, 30)) & (d.index.time < dt.time(16, 0)) & (d.index.dayofweek < 5)]
+    d = d[[not nyse_ferie(x) for x in d.index.date]]
+    # la bougie en cours n'est pas livree ; par securite on retire toute bougie pas encore close
+    d = d[d.index + pd.Timedelta(minutes=5) <= pd.Timestamp.now(tz=NY_TZ)]
+    if len(d) == 0:
+        raise DataUnavailable("Dukascopy : aucune bougie en heures Wall Street")
+    return d
+
+
 def load_live(retries=3, base_delay=15, period="7d"):
+    """Donnees 5 min en heure NY : Dukascopy si OPR_DK_INSTR est defini (Yahoo en
+    secours), sinon Yahoo. Avec Dukascopy, seules les bougies cloturees sont livrees."""
+    global SOURCE
+    if DK_INSTR:
+        jours = int(str(period).rstrip("d"))
+        for attempt in range(1, retries + 1):
+            try:
+                d = load_dukascopy(jours)
+                SOURCE = "dukascopy"
+                return d
+            except _CODE_BUGS:
+                raise
+            except Exception as e:
+                print(f"Dukascopy {DK_INSTR} indisponible ({e!r}) — essai {attempt}/{retries}")
+                if attempt < retries:
+                    time.sleep(base_delay * attempt)
+        print("!! Dukascopy en panne -> secours Yahoo " + SYMBOL)
+    SOURCE = "yahoo"
+    return _load_yahoo(retries, base_delay, period)
+
+
+def _load_yahoo(retries=3, base_delay=15, period="7d"):
     """Recupere le 5m des derniers jours via yfinance et le passe en heure NY.
 
     Reessaie avec des pauses croissantes avant d'abandonner : absorbe les
@@ -222,7 +332,10 @@ def analyse(m5all, today):
     # completude : il faut au moins une bougie a/apres 09:45 pour confirmer
     # que la bougie d'ouverture est cloturee (protege des donnees en retard)
     post = day5[day5.index.time >= dt.time(9, 45)]
-    if len(post) == 0:
+    # Dukascopy ne livre que des bougies closes : la presence de la bougie de
+    # 09:40 (close a 09:45) suffit a prouver que le range est complet.
+    complet = len(post) > 0 or (SOURCE == "dukascopy" and op.index[-1].time() == dt.time(9, 40))
+    if not complet:
         return {"trade": None,
                 "reason": "bougie d'ouverture pas encore cloturee (donnees en retard)"}
     orH, orL = float(op["high"].max()), float(op["low"].min())
@@ -455,6 +568,8 @@ def main():
         else:
             msg = fmt_setup(res["sens"], res["entry"], res["sl"], res["tp"])
         msg += f"\n\n📊 {res['ctx']}\n⏰ Valable jusqu'a 17h30 — clôture avant 21h"
+        if DK_INSTR and SOURCE != "dukascopy":
+            msg += "\n(données de secours Yahoo : Dukascopy indisponible)"
         print(msg)
         sent = send_telegram(msg)
     else:

@@ -39,6 +39,7 @@ jobs:
           OPR_SYMBOL: "^NDX"
           OPR_ASSET: "nas"
           OPR_LABEL: "NAS100"
+          OPR_DK_INSTR: "USATECH.IDX/USD"   # donnees Dukascopy (15/12/2026), Yahoo ^NDX en secours
         run: python trade_monitor.py
 
       - name: Surveiller le trade (BTC)
