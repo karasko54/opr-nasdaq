@@ -1,22 +1,21 @@
 {
- "jour": "2026-12-15",
- "verdict_2026-12-15": "oui",
+ "jour": "2026-12-16",
+ "verdict_2026-12-16": "oui",
  "sig": {
-  "t": "03:20",
-  "t_ferm": "2026-12-15T03:25:00+01:00",
-  "side": 1,
-  "e": 3678.14,
-  "sl": 3671.585,
-  "tp": 3691.2499999999995,
-  "risque": 6.554999999999836,
-  "rsi": 63.11377194055567,
+  "t": "03:45",
+  "t_ferm": "2026-12-16T03:50:00+01:00",
+  "side": -1,
+  "e": 3682.425,
+  "sl": 3686.415,
+  "tp": 3673.4475000000007,
+  "risque": 3.9899999999997817,
+  "rsi": 54.86833900537279,
   "trop_petit": false
  },
- "retard_signal_s": 5,
+ "retard_signal_s": 17,
  "signal": true,
  "issue": true,
  "journal": true,
  "journal_nuit": true,
- "fini": true,
- "verdict_2026-12-16": "oui"
+ "fini": true
 }
