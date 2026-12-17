@@ -1,1 +1,1 @@
-{"date": "2026-12-16", "status": "valid", "label": "BTC", "sens": "VENTE", "side": -1, "entry": 43176.66015625, "sl": 43480.80078125, "tp": 42112.16796875, "risk": 304.140625, "orH": 43632.87109375, "orL": 43328.73046875, "ctx": "EMA20 < EMA50 (M5) | Supertrend H1 baissier", "be_trig": null, "be_r": null, "tp_r": 3.5, "be_off": 0.0, "levels": null, "flags": {"entered": true, "be": false, "closed": true, "reason": "SL", "journaled": true, "post_close": true}, "notified": {"entered": true, "be": false, "closed": true}}
+{"date": "2026-12-17", "status": "none"}
