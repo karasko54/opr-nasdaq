@@ -1,0 +1,41 @@
+name: Bilan nuit (PC) -> Telegram prive
+
+# Declenche par le PC (bilan_nuit.py, 07h30) via `gh workflow run`.
+# Le texte arrive CHIFFRE (AES-256, cle = secret BILAN_KEY) : le depot est public, rien de lisible ne transite.
+# Envoye uniquement aux conversations privees (chat id positif), jamais au canal des amis.
+on:
+  workflow_dispatch:
+    inputs:
+      msg:
+        description: "texte chiffre (base64)"
+        required: true
+
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dechiffre et envoie
+        env:
+          MSG: ${{ inputs.msg }}
+          BILAN_KEY: ${{ secrets.BILAN_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          printf '%s' "$MSG" | openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:BILAN_KEY > texte.txt
+          IFS=',' read -ra CHATS <<< "$TELEGRAM_CHAT_ID"
+          envoye=0
+          for c in "${CHATS[@]}"; do
+            c="$(echo "$c" | xargs)"
+            case "$c" in -*|"") continue ;; esac
+            for i in 1 2 3; do
+              if curl -sf --max-time 30 "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+                   --data-urlencode "chat_id=$c" --data-urlencode "text@texte.txt" > /dev/null; then
+                envoye=$((envoye+1)); break
+              fi
+              sleep 5
+            done
+          done
+          rm -f texte.txt
+          echo "messages envoyes : $envoye"
+          test "$envoye" -gt 0
