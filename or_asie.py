@@ -104,6 +104,29 @@ def barres(interval, jours):
     return df[~df.index.duplicated()].sort_index().astype(float)
 
 
+# ── Nuits ou l'or ne cote pas ──────────────────────────────────────────────
+def or_ferme(jour):
+    """Vrai si le marche de l'or est ferme la nuit du `jour` : Noel, Nouvel An, Vendredi saint.
+
+    Ajoute le 24/12/2026 : sans ce controle, le verdict de la veille annoncait "TRADE POSSIBLE"
+    et une alerte sonore "prix figes" partait a 02h40."""
+    j = jour.date()
+    a = j.year
+    b, c = divmod(a, 100)                                   # Paques (algorithme de Meeus/Butcher)
+    g = a % 19
+    h = (19 * g + b - b // 4 - (8 * b + 13) // 25 + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * (b % 4) + 2 * i - h - k) % 7
+    m = (g + 11 * h + 22 * l) // 451
+    mois, q = divmod(h + l - 7 * m + 114, 31)
+    vendredi_saint = dt.date(a, mois, q + 1) - dt.timedelta(days=2)
+    noel, an = dt.date(a, 12, 25), dt.date(a, 1, 1)
+    # tombe un dimanche -> ferme le lundi ; Noel un samedi -> ferme le vendredi (pas le Nouvel An)
+    noel += dt.timedelta(days={5: -1, 6: 1}.get(noel.weekday(), 0))
+    an += dt.timedelta(days=1 if an.weekday() == 6 else 0)
+    return j in (vendredi_saint, noel, an)
+
+
 # ── Calculs (identiques au backtest) ────────────────────────────────────────
 def rsi_wilder(s, n):
     d = s.diff(); a = 1.0 / n
@@ -419,6 +442,12 @@ def verdict():
     jour = (now + pd.Timedelta(hours=6)).normalize()        # 23h10 -> la nuit qui suit
     if jour.dayofweek >= 5:
         print("week-end : pas de nuit de trading"); return
+    if or_ferme(jour):
+        t = f"😴 OR ASIE — nuit du {jour:%d/%m} : marche de l'or ferme (jour ferie). Pas de trade."
+        print(t)
+        if send_telegram(t):
+            e[cle] = "non"; ecrire_etat(e)
+        return
     try:
         ra = regle_a(barres("1HOUR", 320), jour)
     except Exception as ex:
@@ -444,6 +473,8 @@ def nuit(jour=None, test=False, maintenant=None, env=None):
         print(f"hors fenetre ({now:%H:%M}) : rien a faire"); return
     if jour.dayofweek >= 5:
         print("week-end"); return
+    if or_ferme(jour):
+        print("jour ferie : le marche de l'or est ferme, rien a surveiller"); return
     e = lire_etat()
     if e.get("jour") != str(jour.date()):
         e = {"jour": str(jour.date()), **{k: v for k, v in e.items() if k == "verdict_" + str(jour.date())}}
