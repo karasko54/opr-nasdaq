@@ -51,6 +51,67 @@ NY = ZoneInfo("America/New_York")
 DEFAUT = ".opr_state:NASDAQ,.opr_state_btc:BTC"
 
 
+def _nieme(annee, mois, jour_sem, n):
+    """n-ieme jour_sem (0=lundi) du mois ; n=-1 pour le dernier."""
+    if n > 0:
+        d = dt.date(annee, mois, 1)
+        d += dt.timedelta(days=(jour_sem - d.weekday()) % 7)
+        return d + dt.timedelta(weeks=n - 1)
+    d = dt.date(annee + (mois == 12), mois % 12 + 1, 1) - dt.timedelta(days=1)
+    return d - dt.timedelta(days=(d.weekday() - jour_sem) % 7)
+
+
+def _paques(a):
+    """Dimanche de Paques (algorithme de Meeus/Butcher, calendrier gregorien)."""
+    b, c = divmod(a, 100)
+    g = a % 19
+    h = (19 * g + b - b // 4 - (8 * b + 13) // 25 + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * (b % 4) + 2 * i - h - k) % 7
+    m = (g + 11 * h + 22 * l) // 451
+    mois, jour = divmod(h + l - 7 * m + 114, 31)
+    return dt.date(a, mois, jour + 1)
+
+
+def _observe(d):
+    """Ferie tombant un samedi -> vendredi, un dimanche -> lundi (regle NYSE)."""
+    if d.weekday() == 5:
+        return d - dt.timedelta(days=1)
+    if d.weekday() == 6:
+        return d + dt.timedelta(days=1)
+    return d
+
+
+def feries_nyse(annee):
+    """Jours de fermeture complete de la bourse de New York (NYSE / Nasdaq).
+
+    Ajoute le 27/11/2026 : le jeudi de Thanksgiving (26/11) le Nasdaq etait
+    ferme, aucune session n'etait donc attendue, et le garde-fou a envoye une
+    fausse alerte "Silence du robot OPR".
+    """
+    j = {
+        _nieme(annee, 1, 0, 3),               # Martin Luther King (3e lundi janv.)
+        _nieme(annee, 2, 0, 3),               # Presidents' Day (3e lundi fevr.)
+        _paques(annee) - dt.timedelta(days=2),  # Vendredi saint
+        _nieme(annee, 5, 0, -1),              # Memorial Day (dernier lundi mai)
+        _observe(dt.date(annee, 6, 19)),      # Juneteenth
+        _observe(dt.date(annee, 7, 4)),       # Independence Day
+        _nieme(annee, 9, 0, 1),               # Labor Day (1er lundi sept.)
+        _nieme(annee, 11, 3, 4),              # Thanksgiving (4e jeudi nov.)
+        _observe(dt.date(annee, 12, 25)),     # Noel
+    }
+    nouvel_an = dt.date(annee, 1, 1)
+    if nouvel_an.weekday() == 6:              # dimanche -> lundi 2 ; samedi : pas de report
+        nouvel_an += dt.timedelta(days=1)
+    if nouvel_an.weekday() < 5:
+        j.add(nouvel_an)
+    return j
+
+
+# Actifs qui cotent 24 h/24 : leur session reste attendue meme un jour ferie US.
+ACTIFS_24H = {"BTC"}
+
+
 def a_surveiller():
     brut = os.environ.get("OPR_GARDE", DEFAUT)
     out = []
@@ -91,8 +152,16 @@ def main():
               f"verification prematuree.")
         return
 
+    ferie = session in feries_nyse(session.year)
+    if ferie:
+        print(f"{session} : jour ferie a New York, bourse fermee -> seuls "
+              f"{', '.join(sorted(ACTIFS_24H))} sont verifies.")
+
     muets = []
     for fichier, libelle in a_surveiller():
+        if ferie and libelle.upper() not in ACTIFS_24H:
+            print(f"  {libelle:8} ({fichier}) -> ignore (jour ferie)")
+            continue
         vu = date_etat(fichier)
         etat = "OK" if vu == str(session) else f"DERNIERE SESSION : {vu or 'aucune'}"
         print(f"  {libelle:8} ({fichier}) -> {etat}")
